@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Loader</title>
+<style>
+  :root { color-scheme: dark; --bg:#14201b; --panel:#1d2e26; --ink:#e8efe9; --mint:#9fe3b4; --line:#3a5547; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,sans-serif; }
+  main { max-width:44rem; margin:0 auto; padding:2rem 1rem; }
+  h1 { font:700 2.6rem/1.1 Georgia,serif; margin:0 0 1.5rem; }
+  label { display:block; margin:1rem 0 .3rem; }
+  input,textarea { box-sizing:border-box; width:100%; padding:.7rem; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; font:14px ui-monospace,Consolas,monospace; }
+  textarea { min-height:16rem; resize:vertical; }
+  button { margin-top:1rem; padding:.7rem 1.2rem; background:var(--mint); color:#10201a; border:0; border-radius:6px; font-weight:700; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  :focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
+  pre { background:var(--panel); padding:1rem; border-radius:6px; white-space:pre-wrap; word-break:break-all; }
+</style>
+<main>
+  <h1>My Loader</h1>
+  <label for="pw">Admin password</label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <label for="file">Load a .lua file</label>
+  <input id="file" type="file" accept=".lua,.luau,.txt">
+  <label for="code">Script</label>
+  <textarea id="code" spellcheck="false"></textarea>
+  <button id="go">Generate loader</button>
+  <p id="msg" role="status"></p>
+  <div id="result" hidden>
+    <pre id="out"></pre>
+    <button id="copy">Copy loader</button>
+  </div>
+</main>
+<script>
+const $ = (i) => document.getElementById(i);
+$('file').onchange = async (e) => { const f = e.target.files[0]; if (f) $('code').value = await f.text(); };
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  $('msg').textContent = 'Generating…';
+  $('result').hidden = true;
+  try {
+    const r = await fetch('/api/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: $('pw').value, code: $('code').value }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    $('out').textContent = `loadstring(game:HttpGet("${location.origin}/loader"))()`;
+    $('result').hidden = false;
+    $('msg').textContent = 'Saved. Your loader now runs this script.';
+  } catch (e) {
+    $('msg').textContent = e.message;
+  }
+  $('go').disabled = false;
+};
+$('copy').onclick = () => navigator.clipboard.writeText($('out').textContent)
+  .then(() => { $('msg').textContent = 'Copied.'; }, () => { $('msg').textContent = 'Copy failed, select the text instead.'; });
+</script>
+</html>
