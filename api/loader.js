@@ -29,16 +29,15 @@ module.exports = async (req, res) => {
     const { t } = req.query;
     if (t) {
       // single use: the code is deleted as it is read
-      const id = /^[a-f0-9]{32}$/.test(t) ? await redis('GETDEL', `token:${t}`) : null;
-      const code = id ? await redis('GET', `script:${id}`) : null;
+      const code = /^[a-f0-9]{32}$/.test(t) ? await redis.takeScript(t) : null;
       return code == null ? fail('link expired') : res.status(200).send(code);
     }
     const id = String(req.query.id || '');
     const host = String(req.headers.host || '');
-    if (!/^(main|[a-f0-9]{24})$/.test(id) || !/^[\w.-]+$/.test(host) || !(await redis('EXISTS', `script:${id}`)))
-      return fail('script not found');
+    if (!/^(main|[a-f0-9]{24})$/.test(id) || !/^[\w.-]+$/.test(host)) return fail('script not found');
     const token = crypto.randomBytes(16).toString('hex');
-    await redis('SET', `token:${token}`, id, 'EX', 30);
+    const [exists] = await redis.pipeline(['EXISTS', `script:${id}`], ['SET', `token:${token}`, id, 'EX', 30]);
+    if (!exists) return fail('script not found');
     res.status(200).send(bootstrap(host, token));
   } catch (e) {
     console.error(e);
